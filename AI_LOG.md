@@ -26,7 +26,24 @@
 | 9 | 2026-12-28 | 同步远程仓库 | 处理 `push rejected`（远程多出网页上传的提交），用 rebase 合并后推送；验证 raw 文件内容 | 改名仓库、提供新地址 | GitHub 上代码为最新版本 |
 | 10 | 2026-12-28 | 补齐交付文档 | 生成本日志、需求文档、架构与数据库文档 | 提出文档需求 | 随本次提交推送 |
 
-## 三、典型问题排查记录（体现「先定位根因，再一次性修复」）
+## 三、典型 AI 辅助记录（按用途分类）
+
+### 1. 生成代码片段（Generate）
+- **生成 `LoginFilter` 过滤器**：AI 编写了 `@WebFilter("/*")` 拦截器，实现 Session 登录态检查、白名单放行（登录页、静态资源）、管理员 URL 的角色判断，替代每个 Servlet 里重复的登录判断（对应会话记录 1）。
+- **生成 `DBUtil` 配置外置版本**：AI 把硬编码的数据库账号密码改为读取 classpath 下 `db.properties`，并显式 `Class.forName` 加载驱动以适配 Tomcat 虚拟挂载环境（会话 1、3）。
+- **生成公共片段与网格表单**：AI 生成 `top.jspf` / `bottom.jspf` 文档骨架、`style.css` 学习通风格样式，以及修复新增设备表单错位的 `.form-grid` 网格布局（会话 5、8）。
+
+### 2. 调试建议与 SQL 优化（Debug / Optimize）
+- **借用冲突检测 SQL**：AI 核对 `BorrowApplyDao.checkOverlap` 的 WHERE 条件，确认为 `eid=? AND apply_status IN (0,1) AND borrow_date <= ? AND return_date >= ?`，把过滤下推到 SQL、用 `COUNT(*)` 判定，未全表捞出后在应用层过滤。
+- **事务化多表更新**：AI 建议把审批（`auditPass`）、归还（`returnEquip`）、报修提交（`addRepair`）中「改申请单 + 改设备状态」两条 UPDATE 包进显式事务；归还 SQL 追加 `AND apply_status=?` 状态条件，从 SQL 层防重复归还。
+- **演示数据脚本**：AI 用 `CURDATE() ± INTERVAL` 重写测试数据，使借用日期永不过期，并在临时库 `lab_equipment_verify` 实测执行结果（5 表 / 2、6、4、2、4 行）后删除临时库（会话 6）。
+- **日志排错**：AI 从 Tomcat `localhost.*.log` 定位 `Failed to parse the expression [${eq.eid}]`，判定 EL 保留字冲突；从 `catalina.*.log` 与访问日志对齐登录失败时间线（会话 3、4）。
+
+### 3. 文档辅助（Documentation）
+- 重写 README（环境要求、快速开始、数据库设计、WAR 部署、FAQ）、生成需求文档、架构与数据库文档及本日志（会话 6、10）。
+- 修正 `db.properties.example` 的 `\uXXXX` 转义为中文可读注释；补充 `.gitattributes` 统一换行（会话 6）。
+
+## 四、典型问题排查记录（体现「先定位根因，再一次性修复」）
 
 1. **EL 表达式解析失败**
    报错 `Encountered "eq"` → 根因是 `c:forEach` 循环变量名 `eq` 与 EL 相等运算符关键字冲突。修复：改名 `item`，并审计全站 `var` 名无其他保留字冲突。
@@ -40,7 +57,7 @@
 4. **推送被拒绝 `fetch first`**
    远程存在网页上传产生的提交。修复：`git pull --rebase origin main` 后再推送，未丢失任何已有文件。
 
-## 四、AI 使用边界说明
+## 五、AI 使用边界说明
 
 - 未让 AI 生成：数据库真实密码、GitHub 账号凭据、实验报告正文、个人信息。
 - `db.properties` 为本地私有文件，已被 `.gitignore` 忽略，仓库中只有不含真实密码的 `db.properties.example` 模板。
