@@ -15,29 +15,31 @@
     <h4>新增设备</h4>
     <form action="${ctx}/equipment" method="post">
         <input type="hidden" name="act" value="add">
-        <div style="display:flex; gap:16px; flex-wrap:wrap;">
-            <div class="form-item" style="flex:1; min-width:140px;">
-                <label style="width:auto;">设备ID</label>
+        <div class="form-grid">
+            <div class="form-item">
+                <label>设备ID</label>
                 <input type="number" name="eid" required placeholder="数字编号">
             </div>
-            <div class="form-item" style="flex:2; min-width:180px;">
-                <label style="width:auto;">设备名称</label>
+            <div class="form-item">
+                <label>设备名称</label>
                 <input name="eqName" required placeholder="如：数字示波器">
             </div>
-            <div class="form-item" style="flex:2; min-width:180px;">
-                <label style="width:auto;">设备型号</label>
+            <div class="form-item">
+                <label>设备型号</label>
                 <input name="eqModel" placeholder="如：DS1054Z">
             </div>
-            <div class="form-item" style="flex:2; min-width:180px;">
-                <label style="width:auto;">规格参数</label>
+            <div class="form-item">
+                <label>规格参数</label>
                 <input name="eqSpec" placeholder="如：50MHz四通道">
             </div>
-            <div class="form-item" style="flex:2; min-width:180px;">
-                <label style="width:auto;">存放实验室</label>
+            <div class="form-item">
+                <label>存放实验室</label>
                 <input name="eqLocation" placeholder="如：物理实验室101">
             </div>
         </div>
-        <button class="btn btn-primary" type="submit">新增设备</button>
+        <div class="form-actions">
+            <button class="btn btn-primary" type="submit">新增设备</button>
+        </div>
     </form>
 </div>
 
