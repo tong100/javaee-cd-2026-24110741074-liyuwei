@@ -226,7 +226,16 @@ http://localhost:8080/endlab/
 
 ---
 
-## 十、界面预览
+## 十、交付文档
+
+| 文档 | 内容 |
+| --- | --- |
+| [需求文档.md](需求文档.md) | 角色权限、功能性需求、用例描述、业务规则、验收标准 |
+| [架构与数据库文档.md](架构与数据库文档.md) | 分层架构、技术选型、URL 映射、表结构、ER 图、状态机、部署架构 |
+| [AI_LOG.md](AI_LOG.md) | AI 辅助开发过程记录与问题排查记录 |
+| `lab_equipment.sql` | 建库建表脚本与演示数据 |
+
+## 十一、界面预览
 
 > 截图存放目录建议：`docs/screenshots/`。上传后在此处用 Markdown 引用，例如
 > `![设备管理](docs/screenshots/equipment.png)`
