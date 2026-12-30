@@ -36,11 +36,12 @@
 | Servlet 编程 | `com.lab.servlet` 下 6 个 Servlet，覆盖登录、设备、借用、审批、报修、日志 |
 | Filter 过滤器 | `LoginFilter`：登录拦截 + 角色权限控制（学生不能访问管理端接口） |
 | JDBC 数据库访问 | `DBUtil` 统一获取连接，DAO 层使用 `PreparedStatement` 参数绑定，防 SQL 注入 |
-| 事务控制 | 报修提交（插单 + 改设备状态）、审批、归还等涉及多表更新处使用 `setAutoCommit(false)` 显式事务 |
+| 事务控制 | 审批通过 / 归还由 `BorrowApplyService` 用 `setAutoCommit(false)` 统一控制事务边界，DAO 只执行传入连接上的单表 SQL；报修事务在 `RepairDao` |
 | JSP + JSTL + EL | 视图层全部使用 `<c:forEach>` / `<c:choose>` 与 EL 表达式，不写 scriptlet，输出自动转义防 XSS |
-| MVC 分层 | entity（实体）/ dao（数据访问）/ servlet（控制）/ jsp（视图）四层分离 |
+| MVC 分层 | entity / dao（接口 + impl）/ service（业务与事务）/ servlet / filter / util / jsp 分层，控制层不含业务规则 |
 | 会话与权限 | `HttpSession` 保存用户与角色，`web.xml` 配置会话超时与友好错误页 |
 | 配置外置 | 数据库连接参数放在 `db.properties`，敏感信息不入库 |
+| 密码存储 | `user.password` 存加盐 SHA-256 摘要（`PasswordUtil`），旧明文库登录时自动升级，摘要不写入 Session |
 
 ---
 
@@ -115,6 +116,8 @@ jdbc.password=你的MySQL密码
 | 管理员 | `admin` | `123456` | 设备管理 |
 | 学生 | `stu01` | `123456` | 我的借用 |
 
+> 登录用的是上表**明文密码**；数据库 `user.password` 列存的是 30 位加盐 SHA-256 摘要，由 `PasswordUtil` 生成。已有明文密码的旧库无需迁移：首次登录会自动升级为摘要。
+
 ---
 
 ## 五、演示数据说明
@@ -129,7 +132,7 @@ jdbc.password=你的MySQL密码
 | `repair` | 2 | 待维修 1 条、维修完成 1 条 |
 | `sys_log` | 4 | 新增设备、提交借用、审批通过、提交报修 |
 
-借用日期用 `CURDATE()` 相对生成，**任何时间执行脚本数据都不会过期**。
+借用日期用 `CURDATE()` 相对生成，**任何时间执行脚本数据都不会过期**；`user` 表密码列存的是摘要，登录明文见「步骤 4：测试账号」。
 
 **需要重置演示数据时**（如演示完想恢复初始状态），单独执行 `test_data.sql`：
 
@@ -147,7 +150,7 @@ source D:/project/endlab/test_data.sql;
 
 | 表名 | 说明 | 关键字段 |
 | --- | --- | --- |
-| `user` | 用户表 | `uid` 主键、`username` 唯一、`password`、`role`（1 管理员 / 0 学生）、`name` |
+| `user` | 用户表 | `uid` 主键、`username` 唯一、`password`（加盐 SHA-256 摘要）、`role`（1 管理员 / 0 学生）、`name` |
 | `equipment` | 设备台账 | `eid` 主键、`eq_name`、`eq_model`、`eq_spec`、`eq_location`、`eq_status`（0 空闲 / 1 借出中 / 2 维修中） |
 | `borrow_apply` | 借用申请单 | `bid` 主键、`uid` 申请人、`eid` 设备、`borrow_date`、`return_date`、`actual_return_date`、`apply_status`（0 待审批 / 1 借出 / 2 驳回 / 3 已归还）、`approve_uid`、`approve_msg` |
 | `repair` | 报修单 | `rid` 主键、`eid`、`report_uid`、`repair_desc`、`report_time`、`repair_status`（0 待维修 / 1 维修完成） |
@@ -187,11 +190,11 @@ endlab
     ├── java/com/lab
     │   ├── dao/                       # DAO 接口：UserDao / EquipmentDao / BorrowApplyDao / RepairDao / SysLogDao
     │   ├── dao/impl/                  # DAO 实现：*DaoImpl（SQL、事务、结果集映射）
-    │   ├── service/                   # 业务层：EquipmentService（校验、状态联动、日志）
+    │   ├── service/                   # 业务层：EquipmentService（校验/日志）、BorrowApplyService（事务边界）
     │   ├── entity/                    # 实体类：User / Equipment / BorrowApply / Repair / SysLog
     │   ├── filter/LoginFilter.java    # 登录拦截 + 角色权限控制
     │   ├── servlet/                   # 控制层：Login / Equipment / BorrowApply / Audit / Repair / Log
-    │   └── util/                      # DBUtil（连接与事务）、StateConstant（状态常量）
+    │   └── util/                      # DBUtil（连接与事务）、StateConstant（状态常量）、PasswordUtil（密码摘要）
     ├── resources
     │   ├── db.properties              # 本地数据库配置（不入库）
     │   └── db.properties.example      # 配置模板（入库）
@@ -230,6 +233,7 @@ http://localhost:8080/endlab/
 | --- | --- |
 | 登录提示「账号或密码错误」 | 先确认 `user` 表有数据：`SELECT * FROM user;`，脚本可能只执行了前半段 |
 | 登录提示「数据库连接失败」 | `db.properties` 账号密码是否正确、MySQL 服务是否启动、库名是否为 `lab_equipment` |
+| 旧库存的是明文密码，升级后还能登录吗 | 能。`UserDaoImpl` 未命中摘要时会兼容明文并自动把该账号升级为摘要，无需手工执行 SQL |
 | 页面 404 | Smart Tomcat 的 Context Path 与浏览器地址是否一致 |
 | 页面 500 / 空白 | 看 Tomcat 控制台首个 `Caused by`；本项目已配置 `error.jsp` 友好错误页 |
 | JSTL 标签报错 | 必须是 Tomcat 9（`javax` 命名空间），Tomcat 10+ 需迁移 `jakarta` |

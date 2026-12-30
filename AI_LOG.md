@@ -26,6 +26,9 @@
 | 9 | 2026-12-28 | 同步远程仓库 | 处理 `push rejected`（远程多出网页上传的提交），用 rebase 合并后推送；验证 raw 文件内容 | 改名仓库、提供新地址 | GitHub 上代码为最新版本 |
 | 10 | 2026-12-28 | 补齐交付文档 | 生成本日志、需求文档、架构与数据库文档 | 提出文档需求 | 随本次提交推送 |
 
+| 11 | 2026-12-30 | 分层重构（DAO 接口 + Service） | 依据「控制层/DAO 层单一职责」建议，生成 5 个 DAO 接口与 `*DaoImpl` 实现、抽出 `EquipmentService`；抽取 `test_data.sql`；README 补 11 条权限测试用例 | 提供 AI 检查报告并确认仓库地址 | `mvn clean compile` BUILD SUCCESS，临时库实测脚本幂等 |
+| 12 | 2026-12-30 | 安全与事务改进 | 生成 `PasswordUtil`（加盐 SHA-256 摘要）、`UserDaoImpl` 兼容旧明文自动升级；把审批/归还事务从 DAO 上移到 `BorrowApplyService`，DAO 改为传入 `Connection` 的单表 SQL；统一写操作返回 `boolean` | 提供第二轮 AI 检查报告 | 临时库实测：密文登录/错误拒绝/明文升级/事务提交与回滚/防重复归还全部通过 |
+
 ## 三、典型 AI 辅助记录（按用途分类）
 
 ### 1. 生成代码片段（Generate）
