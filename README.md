@@ -265,16 +265,16 @@ http://localhost:8080/endlab/
 
 权限由 `LoginFilter`（`@WebFilter("/*")`）统一拦截：`/static/`、`/login`、`/login.jsp`、`/index.jsp`、`/` 放行；其余路径要求会话中存在 `loginUser`；`/equipment`、`/audit`、`/sysLog` 额外要求 `role == 1`（管理员），否则重定向到 `/borrowApply?act=myList`。
 
-以下用例中 `<ctx>` 指 `http://localhost:8080/endlab`。测试账号：`admin / 123456`（管理员，role=1）、`stu01 / 123456`（学生，role=0）。
+以下用例中 `BASE` 指应用根地址 `http://localhost:8080/endlab`（Context Path 改变时随之替换）。测试账号：`admin / 123456`（管理员，role=1）、`stu01 / 123456`（学生，role=0）。
 
 | 编号 | 用例 | 操作步骤 | 预期结果 |
 | --- | --- | --- | --- |
-| TC-01 | 未登录访问内部 JSP | 开无痕窗口或先点「退出」，直接访问 `<ctx>/pages/equipmentList.jsp` | 重定向到 `<ctx>/login.jsp`，不渲染任何业务数据 |
-| TC-02 | 未登录访问管理员接口 | 地址栏输入 `<ctx>/equipment` | 同上，跳回登录页 |
-| TC-03 | 学生越权访问设备管理 | `stu01` 登录后地址栏输入 `<ctx>/equipment` | 重定向到 `<ctx>/borrowApply?act=myList`，设备台账不出现 |
-| TC-04 | 学生越权访问审批 | 同上，输入 `<ctx>/audit` | 重定向到「我的借用」 |
-| TC-05 | 学生越权访问操作日志 | 同上，输入 `<ctx>/sysLog` | 重定向到「我的借用」 |
-| TC-06 | 管理员正常访问 | `admin` 登录后访问 `<ctx>/equipment` | 正常显示设备台账，新增/删除按钮可用 |
+| TC-01 | 未登录访问内部 JSP | 开无痕窗口或先点「退出」，直接访问 `BASE/pages/equipmentList.jsp` | 重定向到 `BASE/login.jsp`，不渲染任何业务数据 |
+| TC-02 | 未登录访问管理员接口 | 地址栏输入 `BASE/equipment` | 同上，跳回登录页 |
+| TC-03 | 学生越权访问设备管理 | `stu01` 登录后地址栏输入 `BASE/equipment` | 重定向到 `BASE/borrowApply?act=myList`，设备台账不出现 |
+| TC-04 | 学生越权访问审批 | 同上，输入 `BASE/audit` | 重定向到「我的借用」 |
+| TC-05 | 学生越权访问操作日志 | 同上，输入 `BASE/sysLog` | 重定向到「我的借用」 |
+| TC-06 | 管理员正常访问 | `admin` 登录后访问 `BASE/equipment` | 正常显示设备台账，新增/删除按钮可用 |
 | TC-07 | 角色菜单隔离 | 分别用两个账号登录，观察顶部导航 | 管理员仅「设备管理 / 借用审批 / 报修管理 / 操作日志」；学生仅「我的借用 / 新建借用 / 设备报修」，互不出现对方菜单 |
 | TC-08 | 学生业务边界 | `stu01` 在「我的借用」对一条已归还记录再次点归还 | 归还带状态条件校验，重复归还无效，设备状态不被改坏 |
 | TC-09 | 会话超时 | 登录后静置超过 `web.xml` 配置的 30 分钟，或删除 `JSESSIONID` Cookie 后点任意菜单 | 跳回登录页 |
