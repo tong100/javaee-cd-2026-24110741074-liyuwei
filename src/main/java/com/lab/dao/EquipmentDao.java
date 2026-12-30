@@ -9,10 +9,13 @@ import java.util.List;
 public interface EquipmentDao {
 
     boolean add(Equipment eq);
-    void update(Equipment eq);
-    void delete(Integer eid);
+    boolean update(Equipment eq);
+    boolean delete(Integer eid);
     Equipment getById(Integer eid);
     List<Equipment> listAll();
     List<Equipment> listFree();
+
+    // 接收外部连接，供 Service 在同一事务内联动设备状态
+    boolean updateStatus(java.sql.Connection conn, Integer eid, Integer status);
 
 }

@@ -29,37 +29,6 @@ public class BorrowApplyDaoImpl implements BorrowApplyDao {
         }
     }
 
-    // 审批通过【事务：更新借用单 + 修改设备为借出】
-    public boolean auditPass(Integer bid, Integer adminUid, String msg, Integer eid) {
-        String sql1 = "UPDATE borrow_apply SET apply_status=?,approve_uid=?,approve_msg=? WHERE bid=?";
-        String sql2 = "UPDATE equipment SET eq_status=? WHERE eid=?";
-        try (Connection conn = DBUtil.getConn()) {
-            DBUtil.beginTrans(conn);
-            try (PreparedStatement p1 = conn.prepareStatement(sql1);
-                 PreparedStatement p2 = conn.prepareStatement(sql2)) {
-                p1.setInt(1, StateConstant.APPLY_PASS_BORROW);
-                p1.setInt(2, adminUid);
-                p1.setString(3, msg);
-                p1.setInt(4, bid);
-                p1.executeUpdate();
-
-                p2.setInt(1, StateConstant.EQ_BORROW);
-                p2.setInt(2, eid);
-                p2.executeUpdate();
-
-                DBUtil.commit(conn);
-                return true;
-            } catch (Exception e) {
-                DBUtil.rollback(conn);
-                e.printStackTrace();
-                return false;
-            }
-        } catch (Exception e) {
-            e.printStackTrace();
-            return false;
-        }
-    }
-
     // 审批驳回（仅更新申请单，无事务）
     public void auditReject(Integer bid, Integer adminUid, String msg) {
         String sql = "UPDATE borrow_apply SET apply_status=?,approve_uid=?,approve_msg=? WHERE bid=?";
@@ -72,36 +41,6 @@ public class BorrowApplyDaoImpl implements BorrowApplyDao {
             pstmt.executeUpdate();
         } catch (Exception e) {
             e.printStackTrace();
-        }
-    }
-
-    // 归还登记【事务：借用单标记已归还 + 设备恢复空闲】
-    public boolean returnEquip(Integer bid, Integer eid) {
-        String sql1 = "UPDATE borrow_apply SET apply_status=?,actual_return_date=NOW() WHERE bid=? AND apply_status=?";
-        String sql2 = "UPDATE equipment SET eq_status=? WHERE eid=?";
-        try (Connection conn = DBUtil.getConn()) {
-            DBUtil.beginTrans(conn);
-            try (PreparedStatement p1 = conn.prepareStatement(sql1);
-                 PreparedStatement p2 = conn.prepareStatement(sql2)) {
-                p1.setInt(1, StateConstant.APPLY_RETURNED);
-                p1.setInt(2, bid);
-                p1.setInt(3, StateConstant.APPLY_PASS_BORROW);
-                p1.executeUpdate();
-
-                p2.setInt(1, StateConstant.EQ_FREE);
-                p2.setInt(2, eid);
-                p2.executeUpdate();
-
-                DBUtil.commit(conn);
-                return true;
-            } catch (Exception e) {
-                DBUtil.rollback(conn);
-                e.printStackTrace();
-                return false;
-            }
-        } catch (Exception e) {
-            e.printStackTrace();
-            return false;
         }
     }
 
@@ -156,6 +95,33 @@ public class BorrowApplyDaoImpl implements BorrowApplyDao {
             e.printStackTrace();
         }
         return list;
+    }
+
+    // 单表：写入审批结果（连接由 Service 传入，事务由 Service 控制）
+    public boolean updateAuditResult(java.sql.Connection conn, Integer bid, Integer status, Integer adminUid, String msg) {
+        String sql = "UPDATE borrow_apply SET apply_status=?,approve_uid=?,approve_msg=? WHERE bid=?";
+        try (PreparedStatement p = conn.prepareStatement(sql)) {
+            p.setInt(1, status);
+            p.setInt(2, adminUid);
+            p.setString(3, msg);
+            p.setInt(4, bid);
+            return p.executeUpdate() > 0;
+        } catch (Exception e) {
+            throw new RuntimeException("审批结果写入失败", e);
+        }
+    }
+
+    // 单表：状态条件下推到 SQL，只有「已借出」才能归还，防止重复归还
+    public boolean markReturned(java.sql.Connection conn, Integer bid) {
+        String sql = "UPDATE borrow_apply SET apply_status=?,actual_return_date=NOW() WHERE bid=? AND apply_status=?";
+        try (PreparedStatement p = conn.prepareStatement(sql)) {
+            p.setInt(1, StateConstant.APPLY_RETURNED);
+            p.setInt(2, bid);
+            p.setInt(3, StateConstant.APPLY_PASS_BORROW);
+            return p.executeUpdate() > 0;
+        } catch (Exception e) {
+            throw new RuntimeException("归还登记写入失败", e);
+        }
     }
 
     // 结果集 -> 实体对象 的公共映射，避免每个查询方法重复写

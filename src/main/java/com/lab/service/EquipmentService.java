@@ -60,7 +60,10 @@ public class EquipmentService {
         }
         try {
             Integer eid = Integer.parseInt(eidStr);
-            eqDao.delete(eid);
+            // 删除未命中（设备不存在）时不记日志
+            if (!eqDao.delete(eid)) {
+                return;
+            }
             SysLog log = new SysLog();
             log.setOperateUid(uid);
             log.setOperateType("删除设备");

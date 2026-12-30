@@ -37,7 +37,7 @@ public class EquipmentDaoImpl implements EquipmentDao {
     /**
      * 修改设备信息
      */
-    public void update(Equipment eq) {
+    public boolean update(Equipment eq) {
         String sql = "UPDATE equipment SET eq_name=?,eq_model=?,eq_spec=?,eq_location=?,eq_status=? WHERE eid=?";
         try (Connection conn = DBUtil.getConn();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
@@ -47,25 +47,42 @@ public class EquipmentDaoImpl implements EquipmentDao {
             pstmt.setString(4, eq.getEqLocation());
             pstmt.setInt(5, eq.getEqStatus());
             pstmt.setInt(6, eq.getEid());
-            pstmt.executeUpdate();
+            return pstmt.executeUpdate() > 0;
         } catch (Exception e) {
             e.printStackTrace();
+            return false;
         }
     }
 
     /**
      * 根据ID删除设备
      */
-    public void delete(Integer eid) {
+    public boolean delete(Integer eid) {
         String sql = "DELETE FROM equipment WHERE eid=?";
         try (Connection conn = DBUtil.getConn();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
             pstmt.setInt(1, eid);
-            pstmt.executeUpdate();
+            return pstmt.executeUpdate() > 0;
         } catch (Exception e) {
             e.printStackTrace();
+            return false;
         }
     }
+    /**
+     * 单表：更新设备状态（连接由 Service 传入，事务由 Service 控制）
+     */
+    public boolean updateStatus(java.sql.Connection conn, Integer eid, Integer status) {
+        String sql = "UPDATE equipment SET eq_status=? WHERE eid=?";
+        try (PreparedStatement p = conn.prepareStatement(sql)) {
+            p.setInt(1, status);
+            p.setInt(2, eid);
+            return p.executeUpdate() > 0;
+        } catch (Exception e) {
+            throw new RuntimeException("设备状态更新失败", e);
+        }
+    }
+
+
 
     /**
      * 根据ID查询单个设备

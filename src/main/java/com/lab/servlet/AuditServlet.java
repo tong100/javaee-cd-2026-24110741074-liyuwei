@@ -4,6 +4,7 @@ import com.lab.dao.BorrowApplyDao;
 import com.lab.dao.impl.BorrowApplyDaoImpl;
 import com.lab.dao.SysLogDao;
 import com.lab.dao.impl.SysLogDaoImpl;
+import com.lab.service.BorrowApplyService;
 import com.lab.entity.BorrowApply;
 import com.lab.entity.SysLog;
 import com.lab.entity.User;
@@ -21,6 +22,7 @@ import java.util.List;
 public class AuditServlet extends HttpServlet {
     private final BorrowApplyDao borrowDao = new BorrowApplyDaoImpl();
     private final SysLogDao logDao = new SysLogDaoImpl();
+    private final BorrowApplyService borrowService = new BorrowApplyService();
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
@@ -60,13 +62,13 @@ public class AuditServlet extends HttpServlet {
                     return;
                 }
                 Integer eid = Integer.parseInt(eidStr);
-                borrowDao.auditPass(bid, adminUid, auditMsg, eid);
-
-                SysLog log = new SysLog();
-                log.setOperateUid(adminUid);
-                log.setOperateType("审批通过");
-                log.setOperateContent("申请单ID：" + bid + "，设备ID：" + eid);
-                logDao.addLog(log);
+                if (borrowService.auditPass(bid, adminUid, auditMsg, eid)) {
+                    SysLog log = new SysLog();
+                    log.setOperateUid(adminUid);
+                    log.setOperateType("审批通过");
+                    log.setOperateContent("申请单ID：" + bid + "，设备ID：" + eid);
+                    logDao.addLog(log);
+                }
             } else if ("reject".equals(opt)) {
                 borrowDao.auditReject(bid, adminUid, auditMsg);
 

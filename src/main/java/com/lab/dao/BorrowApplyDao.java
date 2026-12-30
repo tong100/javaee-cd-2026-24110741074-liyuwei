@@ -9,11 +9,13 @@ import java.util.List;
 public interface BorrowApplyDao {
 
     void addApply(BorrowApply apply);
-    boolean auditPass(Integer bid, Integer adminUid, String msg, Integer eid);
     void auditReject(Integer bid, Integer adminUid, String msg);
-    boolean returnEquip(Integer bid, Integer eid);
     List<BorrowApply> listWaitAudit();
     boolean checkOverlap(Integer eid, java.util.Date borrowDate, java.util.Date returnDate);
     List<BorrowApply> listByUid(Integer uid);
+
+    // 以下方法接收外部连接，由 Service 统一控制事务边界，DAO 只执行单表 SQL
+    boolean updateAuditResult(java.sql.Connection conn, Integer bid, Integer status, Integer adminUid, String msg);
+    boolean markReturned(java.sql.Connection conn, Integer bid);
 
 }

@@ -6,6 +6,7 @@ import com.lab.dao.EquipmentDao;
 import com.lab.dao.impl.EquipmentDaoImpl;
 import com.lab.dao.SysLogDao;
 import com.lab.dao.impl.SysLogDaoImpl;
+import com.lab.service.BorrowApplyService;
 import com.lab.entity.BorrowApply;
 import com.lab.entity.Equipment;
 import com.lab.entity.SysLog;
@@ -28,6 +29,7 @@ public class BorrowApplyServlet extends HttpServlet {
     private final BorrowApplyDao borrowDao = new BorrowApplyDaoImpl();
     private final EquipmentDao eqDao = new EquipmentDaoImpl();
     private final SysLogDao logDao = new SysLogDaoImpl();
+    private final BorrowApplyService borrowService = new BorrowApplyService();
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
@@ -175,7 +177,7 @@ public class BorrowApplyServlet extends HttpServlet {
 
             resp.sendRedirect(ctx + "/borrowApply?act=myList&msg=applySuccess");
         }
-        // 归还设备【事务在Dao内，含状态校验，防止重复归还】
+        // 归还设备【事务在 BorrowApplyService，状态条件下推 SQL，防止重复归还】
         else if ("return".equals(act)) {
             String bidStr = req.getParameter("bid");
             String eidStr = req.getParameter("eid");
@@ -186,13 +188,13 @@ public class BorrowApplyServlet extends HttpServlet {
             try {
                 Integer bid = Integer.parseInt(bidStr);
                 Integer eid = Integer.parseInt(eidStr);
-                borrowDao.returnEquip(bid, eid);
-
-                SysLog log = new SysLog();
-                log.setOperateUid(uid);
-                log.setOperateType("设备归还登记");
-                log.setOperateContent("申请单ID：" + bid + "，设备ID：" + eid);
-                logDao.addLog(log);
+                if (borrowService.returnEquip(bid, eid)) {
+                    SysLog log = new SysLog();
+                    log.setOperateUid(uid);
+                    log.setOperateType("设备归还登记");
+                    log.setOperateContent("申请单ID：" + bid + "，设备ID：" + eid);
+                    logDao.addLog(log);
+                }
             } catch (NumberFormatException ignored) {
             }
             resp.sendRedirect(ctx + "/borrowApply?act=myList");
