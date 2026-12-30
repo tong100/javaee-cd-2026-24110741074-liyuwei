@@ -131,6 +131,14 @@ jdbc.password=你的MySQL密码
 
 借用日期用 `CURDATE()` 相对生成，**任何时间执行脚本数据都不会过期**。
 
+**需要重置演示数据时**（如演示完想恢复初始状态），单独执行 `test_data.sql`：
+
+```sql
+source D:/project/endlab/test_data.sql;
+```
+
+该脚本会清空 5 张业务表并重新灌入上述演示数据（含 `sys_log` 4 条日志记录），**可重复执行**；末尾自带行数核对查询。注意它会清掉运行中产生的借用单与日志，请勿在存有真实数据的库上使用。
+
 ---
 
 ## 六、数据库设计
@@ -172,11 +180,14 @@ user(1) ──< sys_log                           操作日志记录操作人
 ```
 endlab
 ├── lab_equipment.sql                  # 建库建表 + 演示数据
+├── test_data.sql                      # 独立演示数据重置脚本（可重复执行）
 ├── pom.xml                            # Maven 配置（war 打包）
 ├── README.md
 └── src/main
     ├── java/com/lab
-    │   ├── dao/                       # 数据访问层：UserDao / EquipmentDao / BorrowApplyDao / RepairDao / SysLogDao
+    │   ├── dao/                       # DAO 接口：UserDao / EquipmentDao / BorrowApplyDao / RepairDao / SysLogDao
+    │   ├── dao/impl/                  # DAO 实现：*DaoImpl（SQL、事务、结果集映射）
+    │   ├── service/                   # 业务层：EquipmentService（校验、状态联动、日志）
     │   ├── entity/                    # 实体类：User / Equipment / BorrowApply / Repair / SysLog
     │   ├── filter/LoginFilter.java    # 登录拦截 + 角色权限控制
     │   ├── servlet/                   # 控制层：Login / Equipment / BorrowApply / Audit / Repair / Log
@@ -233,7 +244,8 @@ http://localhost:8080/endlab/
 | [需求文档.md](需求文档.md)（同 [REQUIREMENTS.md](REQUIREMENTS.md)） | 角色权限、功能性需求、用例描述、业务规则、非功能需求、验收标准 |
 | [架构与数据库文档.md](架构与数据库文档.md)（同 [ARCHITECTURE_DB.md](ARCHITECTURE_DB.md)） | 分层架构、技术选型、URL 映射、表结构、ER 图、状态机、部署架构 |
 | [AI_LOG.md](AI_LOG.md) | AI 辅助开发过程记录、典型交互分类、问题排查记录 |
-| `lab_equipment.sql` | 建库建表脚本（5 张表）与演示数据 |
+| `lab_equipment.sql` | 建库建表脚本（5 张表，含 `sys_log`）与演示数据 |
+| `test_data.sql` | 独立的演示数据重置脚本，可重复执行 |
 
 > 括号内为英文命名副本，内容与中文文档一致，便于自动化检查工具识别。
 
@@ -246,3 +258,27 @@ http://localhost:8080/endlab/
 - 设备管理（管理员）：新增设备表单 + 设备台账表格，状态彩色徽章
 - 借用审批（管理员）：待审批列表，通过 / 驳回操作
 - 我的借用（学生）：申请状态跟踪与归还入口
+
+---
+
+## 十二、权限与隔离测试用例
+
+权限由 `LoginFilter`（`@WebFilter("/*")`）统一拦截：`/static/`、`/login`、`/login.jsp`、`/index.jsp`、`/` 放行；其余路径要求会话中存在 `loginUser`；`/equipment`、`/audit`、`/sysLog` 额外要求 `role == 1`（管理员），否则重定向到 `/borrowApply?act=myList`。
+
+以下用例中 `<ctx>` 指 `http://localhost:8080/endlab`。测试账号：`admin / 123456`（管理员，role=1）、`stu01 / 123456`（学生，role=0）。
+
+| 编号 | 用例 | 操作步骤 | 预期结果 |
+| --- | --- | --- | --- |
+| TC-01 | 未登录访问内部 JSP | 开无痕窗口或先点「退出」，直接访问 `<ctx>/pages/equipmentList.jsp` | 重定向到 `<ctx>/login.jsp`，不渲染任何业务数据 |
+| TC-02 | 未登录访问管理员接口 | 地址栏输入 `<ctx>/equipment` | 同上，跳回登录页 |
+| TC-03 | 学生越权访问设备管理 | `stu01` 登录后地址栏输入 `<ctx>/equipment` | 重定向到 `<ctx>/borrowApply?act=myList`，设备台账不出现 |
+| TC-04 | 学生越权访问审批 | 同上，输入 `<ctx>/audit` | 重定向到「我的借用」 |
+| TC-05 | 学生越权访问操作日志 | 同上，输入 `<ctx>/sysLog` | 重定向到「我的借用」 |
+| TC-06 | 管理员正常访问 | `admin` 登录后访问 `<ctx>/equipment` | 正常显示设备台账，新增/删除按钮可用 |
+| TC-07 | 角色菜单隔离 | 分别用两个账号登录，观察顶部导航 | 管理员仅「设备管理 / 借用审批 / 报修管理 / 操作日志」；学生仅「我的借用 / 新建借用 / 设备报修」，互不出现对方菜单 |
+| TC-08 | 学生业务边界 | `stu01` 在「我的借用」对一条已归还记录再次点归还 | 归还带状态条件校验，重复归还无效，设备状态不被改坏 |
+| TC-09 | 会话超时 | 登录后静置超过 `web.xml` 配置的 30 分钟，或删除 `JSESSIONID` Cookie 后点任意菜单 | 跳回登录页 |
+| TC-10 | 退出与后退 | 点右上角「退出」后按浏览器后退键 | 回到登录页，无法看到缓存的业务页内容 |
+| TC-11 | 日志落库 | 以 `admin` 新增一台设备，再用 `admin` 打开「操作日志」 | 出现一条 `operate_type='新增设备'` 的 `sys_log` 记录（可用 `SELECT * FROM sys_log ORDER BY lid DESC LIMIT 5;` 复核） |
+
+> 判定标准：TC-01～TC-05、TC-09、TC-10 全部以「跳回登录页或本人主页、不泄露业务数据」为通过；TC-06、TC-07 以功能与菜单符合角色为通过；TC-11 用于验证 README 承诺的「操作日志落库到 `sys_log`」确已实现。
