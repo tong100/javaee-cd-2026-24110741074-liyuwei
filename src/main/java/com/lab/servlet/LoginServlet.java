@@ -1,6 +1,7 @@
 package com.lab.servlet;
 
 import com.lab.dao.UserDao;
+import com.lab.dao.impl.UserDaoImpl;
 import com.lab.entity.User;
 
 import javax.servlet.ServletException;
@@ -13,7 +14,7 @@ import java.io.IOException;
 
 @WebServlet("/login")
 public class LoginServlet extends HttpServlet {
-    private final UserDao userDao = new UserDao();
+    private final UserDao userDao = new UserDaoImpl();
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws IOException {

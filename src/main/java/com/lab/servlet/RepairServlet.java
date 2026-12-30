@@ -1,7 +1,9 @@
 package com.lab.servlet;
 
 import com.lab.dao.RepairDao;
+import com.lab.dao.impl.RepairDaoImpl;
 import com.lab.dao.SysLogDao;
+import com.lab.dao.impl.SysLogDaoImpl;
 import com.lab.entity.Repair;
 import com.lab.entity.SysLog;
 import com.lab.entity.User;
@@ -18,8 +20,8 @@ import java.util.List;
 
 @WebServlet("/repair")
 public class RepairServlet extends HttpServlet {
-    private final RepairDao repairDao = new RepairDao();
-    private final SysLogDao logDao = new SysLogDao();
+    private final RepairDao repairDao = new RepairDaoImpl();
+    private final SysLogDao logDao = new SysLogDaoImpl();
 
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws IOException {

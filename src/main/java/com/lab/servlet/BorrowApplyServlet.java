@@ -1,8 +1,11 @@
 package com.lab.servlet;
 
 import com.lab.dao.BorrowApplyDao;
+import com.lab.dao.impl.BorrowApplyDaoImpl;
 import com.lab.dao.EquipmentDao;
+import com.lab.dao.impl.EquipmentDaoImpl;
 import com.lab.dao.SysLogDao;
+import com.lab.dao.impl.SysLogDaoImpl;
 import com.lab.entity.BorrowApply;
 import com.lab.entity.Equipment;
 import com.lab.entity.SysLog;
@@ -22,9 +25,9 @@ import java.util.List;
 
 @WebServlet("/borrowApply")
 public class BorrowApplyServlet extends HttpServlet {
-    private final BorrowApplyDao borrowDao = new BorrowApplyDao();
-    private final EquipmentDao eqDao = new EquipmentDao();
-    private final SysLogDao logDao = new SysLogDao();
+    private final BorrowApplyDao borrowDao = new BorrowApplyDaoImpl();
+    private final EquipmentDao eqDao = new EquipmentDaoImpl();
+    private final SysLogDao logDao = new SysLogDaoImpl();
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {

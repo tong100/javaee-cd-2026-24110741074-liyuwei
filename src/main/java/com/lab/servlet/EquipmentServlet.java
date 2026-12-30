@@ -1,10 +1,7 @@
 package com.lab.servlet;
 
-import com.lab.dao.EquipmentDao;
-import com.lab.dao.SysLogDao;
-import com.lab.entity.Equipment;
-import com.lab.entity.SysLog;
 import com.lab.entity.User;
+import com.lab.service.EquipmentService;
 
 import javax.servlet.ServletException;
 import javax.servlet.annotation.WebServlet;
@@ -14,10 +11,13 @@ import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpSession;
 import java.io.IOException;
 
+/**
+ * 设备管理控制层：只负责读取请求参数、调用业务层、决定转发或重定向。
+ * 校验、实体组装、状态联动与日志由 EquipmentService 承担。
+ */
 @WebServlet("/equipment")
 public class EquipmentServlet extends HttpServlet {
-    private final EquipmentDao eqDao = new EquipmentDao();
-    private final SysLogDao logDao = new SysLogDao();
+    private final EquipmentService eqService = new EquipmentService();
 
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
@@ -33,72 +33,28 @@ public class EquipmentServlet extends HttpServlet {
         Integer uid = loginUser.getUid();
         String act = req.getParameter("act");
 
+        String addMsg = null;
         if ("add".equals(act)) {
-            String eidStr = req.getParameter("eid");
-            String eqName = req.getParameter("eqName");
-            // 基础校验：ID为数字且名称非空
-            if (eidStr == null || eqName == null || eqName.trim().isEmpty()) {
-                req.setAttribute("eqList", eqDao.listAll());
-                req.setAttribute("addMsg", "设备ID和设备名称为必填项");
-                req.getRequestDispatcher("/pages/equipmentList.jsp").forward(req, resp);
-                return;
-            }
-            Integer eid;
-            try {
-                eid = Integer.parseInt(eidStr);
-            } catch (NumberFormatException e) {
-                req.setAttribute("eqList", eqDao.listAll());
-                req.setAttribute("addMsg", "设备ID必须为数字");
-                req.getRequestDispatcher("/pages/equipmentList.jsp").forward(req, resp);
-                return;
-            }
-
-            Equipment eq = new Equipment();
-            eq.setEid(eid);
-            eq.setEqName(eqName.trim());
-            eq.setEqModel(req.getParameter("eqModel"));
-            eq.setEqSpec(req.getParameter("eqSpec"));
-            eq.setEqLocation(req.getParameter("eqLocation"));
-            eq.setEqStatus(0); // 新增默认空闲
-
-            if (!eqDao.add(eq)) {
-                // 主键冲突或数据库异常
-                req.setAttribute("eqList", eqDao.listAll());
-                req.setAttribute("addMsg", "新增失败：设备ID " + eid + " 可能已存在");
-                req.getRequestDispatcher("/pages/equipmentList.jsp").forward(req, resp);
-                return;
-            }
-
-            SysLog log = new SysLog();
-            log.setOperateUid(uid);
-            log.setOperateType("新增设备");
-            log.setOperateContent("设备ID：" + eid + "，设备名称：" + eqName);
-            logDao.addLog(log);
-            resp.sendRedirect(ctx + "/equipment");
+            addMsg = eqService.addEquipment(req.getParameter("eid"), req.getParameter("eqName"),
+                    req.getParameter("eqModel"), req.getParameter("eqSpec"),
+                    req.getParameter("eqLocation"), uid);
         } else if ("del".equals(act)) {
-            String eidStr = req.getParameter("eid");
-            if (eidStr != null) {
-                try {
-                    Integer eid = Integer.parseInt(eidStr);
-                    eqDao.delete(eid);
-                    SysLog log = new SysLog();
-                    log.setOperateUid(uid);
-                    log.setOperateType("删除设备");
-                    log.setOperateContent("设备ID：" + eid);
-                    logDao.addLog(log);
-                } catch (NumberFormatException ignored) {
-                }
-            }
-            resp.sendRedirect(ctx + "/equipment");
-        } else {
-            resp.sendRedirect(ctx + "/equipment");
+            eqService.deleteEquipment(req.getParameter("eid"), uid);
         }
+
+        if (addMsg != null) {
+            req.setAttribute("eqList", eqService.listAll());
+            req.setAttribute("addMsg", addMsg);
+            req.getRequestDispatcher("/pages/equipmentList.jsp").forward(req, resp);
+            return;
+        }
+        resp.sendRedirect(ctx + "/equipment");
     }
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
         req.setCharacterEncoding("UTF-8");
-        req.setAttribute("eqList", eqDao.listAll());
+        req.setAttribute("eqList", eqService.listAll());
         req.getRequestDispatcher("/pages/equipmentList.jsp").forward(req, resp);
     }
 }

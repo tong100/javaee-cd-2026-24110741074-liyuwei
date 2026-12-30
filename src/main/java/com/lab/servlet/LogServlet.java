@@ -1,6 +1,7 @@
 package com.lab.servlet;
 
 import com.lab.dao.SysLogDao;
+import com.lab.dao.impl.SysLogDaoImpl;
 import com.lab.entity.SysLog;
 
 import javax.servlet.ServletException;
@@ -13,7 +14,7 @@ import java.util.List;
 
 @WebServlet("/sysLog")
 public class LogServlet extends HttpServlet {
-    private final SysLogDao logDao = new SysLogDao();
+    private final SysLogDao logDao = new SysLogDaoImpl();
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
